@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Decimal Kitchen: Division Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f4f8, #c1d5e0);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .game-container {
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 3rem;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+            border: 5px solid #ffcb6b;
+        }
+        .title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #d97706;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px #fef3c7;
+        }
+        .subtitle {
+            font-size: 1.25rem;
+            color: #4b5563;
+            margin-bottom: 2rem;
+        }
+        .score-box {
+            background-color: #fef3c7;
+            color: #d97706;
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            border: 2px dashed #fcd34d;
+        }
+        .problem-area {
+            background-color: #f8fafc;
+            border: 2px solid #cbd5e1;
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            min-height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .problem-text {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 1rem;
+        }
+        .input-area {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+        .input-field {
+            padding: 0.75rem 1.25rem;
+            border: 2px solid #d1d5db;
+            border-radius: 10px;
+            font-size: 1.25rem;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .input-field:focus {
+            border-color: #fbbf24;
+        }
+        .action-button {
+            padding: 0.75rem 2rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: white;
+            background-color: #d97706;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+        .action-button:hover {
+            background-color: #b45309;
+        }
+        .action-button:active {
+            transform: scale(0.98);
+        }
+        .feedback-message {
+            margin-top: 1rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .feedback-message.show {
+            opacity: 1;
+        }
+        .correct {
+            color: #10b981;
+        }
+        .incorrect {
+            color: #ef4444;
+        }
+        .gemini-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .gemini-button {
+            padding: 0.5rem 1rem;
+            font-size: 1rem;
+            background-color: #60a5fa;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+        .gemini-button:hover {
+            background-color: #3b82f6;
+        }
+        .gemini-button:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        .gemini-response {
+            background-color: #f0f9ff;
+            border-left: 4px solid #3b82f6;
+            padding: 1rem;
+            margin-top: 2rem;
+            text-align: left;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: #1f2937;
+            white-space: pre-wrap;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <div class="game-container">
+        <h1 class="title">Decimal Kitchen</h1>
+        <p class="subtitle">Help the chef by dividing these ingredients!</p>
+
+        <div class="score-box">
+            Score: <span id="score">0</span>
+        </div>
+
+        <div class="problem-area">
+            <div id="problem-text" class="problem-text">Click "Start" to begin!</div>
+        </div>
+
+        <div class="input-area" id="game-controls" style="display: none;">
+            <input type="number" id="answer-input" class="input-field" placeholder="Enter your answer" step="0.01">
+            <button id="submit-btn" class="action-button">Submit</button>
+        </div>
+
+        <button id="start-btn" class="action-button">Start Game</button>
+        
+        <div id="feedback-message" class="feedback-message"></div>
+
+        <div id="gemini-actions" class="gemini-buttons hidden">
+            <button id="hint-btn" class="gemini-button">✨ Get a hint ✨</button>
+            <button id="explain-btn" class="gemini-button">✨ Explain it to me ✨</button>
+        </div>
+
+        <div id="gemini-response-area" class="gemini-response hidden"></div>
+
+    </div>
+
+    <script>
+        const scoreDisplay = document.getElementById('score');
+        const problemText = document.getElementById('problem-text');
+        const answerInput = document.getElementById('answer-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const startBtn = document.getElementById('start-btn');
+        const gameControls = document.getElementById('game-controls');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const geminiActions = document.getElementById('gemini-actions');
+        const hintBtn = document.getElementById('hint-btn');
+        const explainBtn = document.getElementById('explain-btn');
+        const geminiResponseArea = document.getElementById('gemini-response-area');
+
+        let score = 0;
+        let currentProblem = {};
+        const geminiApiKey = ""; // This will be automatically populated by the environment.
+
+        // Custom function to handle showing messages in a non-blocking way
+        function showFeedback(message, isCorrect) {
+            feedbackMessage.textContent = message;
+            feedbackMessage.className = 'feedback-message show ' + (isCorrect ? 'correct' : 'incorrect');
+            setTimeout(() => {
+                feedbackMessage.className = 'feedback-message';
+            }, 1500);
+        }
+        
+        // Displays the loading message while the LLM generates a response
+        function showLoading() {
+            geminiResponseArea.textContent = 'Generating response...';
+            geminiResponseArea.classList.remove('hidden');
+        }
+        
+        // Hides the loading message
+        function hideLoading() {
+            geminiResponseArea.textContent = '';
+            geminiResponseArea.classList.add('hidden');
+        }
+
+        // Generates a new decimal division problem with a clean answer
+        function generateProblem() {
+            // Updated divisors to be two-digit numbers, excluding 67 and 69
+            const divisors = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99];
+            const divisor = divisors[Math.floor(Math.random() * divisors.length)];
+            const tempDividend = Math.floor(Math.random() * 900) + 100; // A larger range for a larger divisor
+            const decimalPlaces = Math.random() > 0.5 ? 1 : 2;
+            
+            // To ensure a clean decimal division
+            let dividend;
+            if (decimalPlaces === 1) {
+                dividend = (Math.floor(tempDividend * 10 / divisor) * divisor) / 10;
+            } else {
+                dividend = (Math.floor(tempDividend * 100 / divisor) * divisor) / 100;
+            }
+            
+            const answer = dividend / divisor;
+            
+            currentProblem = {
+                dividend: dividend,
+                divisor: divisor,
+                answer: answer
+            };
+
+            problemText.textContent = `${dividend} ÷ ${divisor} = ?`;
+            answerInput.value = '';
+            answerInput.focus();
+            geminiActions.classList.add('hidden');
+            hideLoading();
+        }
+
+        function checkAnswer() {
+            const userAnswer = parseFloat(answerInput.value);
+            if (isNaN(userAnswer)) {
+                showFeedback("Please enter a number!", false);
+                return;
+            }
+
+            // Using a small tolerance for floating point comparisons
+            const tolerance = 0.0001;
+            if (Math.abs(userAnswer - currentProblem.answer) < tolerance) {
+                score++;
+                scoreDisplay.textContent = score;
+                showFeedback("Correct! Great job!", true);
+                geminiActions.classList.add('hidden');
+            } else {
+                showFeedback(`Incorrect. The answer was ${currentProblem.answer}.`, false);
+                geminiActions.classList.remove('hidden');
+                hideLoading();
+            }
+            
+            setTimeout(() => {
+                generateProblem();
+            }, 1500);
+        }
+
+        async function getHint() {
+            const prompt = `You are a friendly math tutor for a 6th-grade student. They are trying to solve the problem ${currentProblem.dividend} ÷ ${currentProblem.divisor}. Please provide a simple, step-by-step hint to help them solve the problem. Do not give the final answer. Explain the concept of moving the decimal place and performing the division. Keep it to a few sentences.`;
+            await callGeminiAPI(prompt);
+        }
+
+        async function getExplanation() {
+            const prompt = `You are a friendly math tutor for a 6th-grade student. Please provide a simple and concise explanation of how to divide a decimal by a two-digit whole number. Use easy-to-understand language and an analogy if possible. Keep it to a single paragraph.`;
+            await callGeminiAPI(prompt);
+        }
+
+        async function callGeminiAPI(prompt) {
+            showLoading();
+            hintBtn.disabled = true;
+            explainBtn.disabled = true;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${geminiApiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+            };
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const generatedText = result?.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't generate a response. Please try again.";
+                geminiResponseArea.textContent = generatedText;
+                geminiResponseArea.classList.remove('hidden');
+            } catch (error) {
+                console.error('Error calling Gemini API:', error);
+                geminiResponseArea.textContent = 'Error: Could not connect to the tutor.';
+            } finally {
+                hintBtn.disabled = false;
+                explainBtn.disabled = false;
+            }
+        }
+
+        function startGame() {
+            score = 0;
+            scoreDisplay.textContent = score;
+            startBtn.style.display = 'none';
+            gameControls.style.display = 'flex';
+            geminiActions.classList.add('hidden');
+            hideLoading();
+            generateProblem();
+        }
+
+        submitBtn.addEventListener('click', checkAnswer);
+        startBtn.addEventListener('click', startGame);
+        hintBtn.addEventListener('click', getHint);
+        explainBtn.addEventListener('click', getExplanation);
+
+        answerInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                checkAnswer();
+            }
+        });
+    </script>
+
+</body>
+</html>
